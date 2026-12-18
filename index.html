@@ -78,8 +78,8 @@ function render(){
  a.innerHTML='<header class="top"><img src="'+LOGO+'" alt=""><div><b>L’Acrobate Maths</b><small>'+esc(user.email)+'</small></div><button onclick="logout()">'+t.out+'</button></header><div class="wrap">'+langBar()+'<div class="card"><h1 style="text-align:left;font-size:22px">'+t.hi+' '+esc(profil.nom||"")+'</h1><span class="badge">'+esc(t.role[profil.role]||profil.role)+'</span><p>'+esc(t.desc[profil.role]||"")+'</p><p class="msg okm" style="text-align:left">'+t.step+'</p></div></div>'}
 
 var TY={
-fr:{et:"Établissements",add:"Ajouter",nom:"Nom de l’établissement",none:"Aucun établissement pour le moment.",back:"← Retour",yr:"Année scolaire",yrp:"Ex. 2026/2027",cur:"Année en cours",cl:"Classes",cn:"Nom de la classe (ex. 6ème)",fr:"Francophone",en:"Anglophone",noyr:"Créez d’abord une année scolaire.",nocl:"Aucune classe pour le moment.",err:"Action impossible. Vérifiez votre connexion.",stu:"Élèves",stup:"Collez les noms, un par ligne",addl:"Ajouter ces élèves",sure:"Retirer cet élève ?",rm:"Retirer",noel:"Aucun élève pour le moment.",back2:"← Retour à l’établissement"},
-en:{et:"Schools",add:"Add",nom:"School name",none:"No school yet.",back:"← Back",yr:"Academic year",yrp:"E.g. 2026/2027",cur:"Current year",cl:"Classes",cn:"Class name (e.g. Form 1)",fr:"French-speaking",en:"English-speaking",noyr:"Create an academic year first.",nocl:"No class yet.",err:"Action failed. Check your connection.",stu:"Students",stup:"Paste the names, one per line",addl:"Add these students",sure:"Remove this student?",rm:"Remove",noel:"No student yet.",back2:"← Back to school"}};
+fr:{et:"Établissements",add:"Ajouter",nom:"Nom de l’établissement",none:"Aucun établissement pour le moment.",back:"← Retour",yr:"Année scolaire",yrp:"Ex. 2026/2027",cur:"Année en cours",cl:"Classes",cn:"Nom de la classe (ex. 6ème)",fr:"Francophone",en:"Anglophone",noyr:"Créez d’abord une année scolaire.",nocl:"Aucune classe pour le moment.",err:"Action impossible. Vérifiez votre connexion.",stu:"Élèves",stup:"Collez les noms, un par ligne",addl:"Ajouter ces élèves",sure:"Retirer cet élève ?",rm:"Retirer",noel:"Aucun élève pour le moment.",back2:"← Retour à l’établissement",ens:"Enseignants",pn:"Nom de l’enseignant",pe:"Adresse e-mail",pp:"Mot de passe provisoire (8 caractères minimum)",pfill:"Remplissez le nom, l’e-mail et un mot de passe d’au moins 8 caractères.",used:"Cette adresse e-mail a déjà un compte.",mat:"Matières",mf:"Matière en français",me:"Matière en anglais",noprof:"Aucun enseignant.",nomat:"Aucune matière.",sure2:"Retirer cette matière ?",sure3:"Retirer cet enseignant ?"},
+en:{et:"Schools",add:"Add",nom:"School name",none:"No school yet.",back:"← Back",yr:"Academic year",yrp:"E.g. 2026/2027",cur:"Current year",cl:"Classes",cn:"Class name (e.g. Form 1)",fr:"French-speaking",en:"English-speaking",noyr:"Create an academic year first.",nocl:"No class yet.",err:"Action failed. Check your connection.",stu:"Students",stup:"Paste the names, one per line",addl:"Add these students",sure:"Remove this student?",rm:"Remove",noel:"No student yet.",back2:"← Back to school",ens:"Teachers",pn:"Teacher name",pe:"E-mail address",pp:"Temporary password (8 characters minimum)",pfill:"Fill in the name, e-mail and a password of at least 8 characters.",used:"This e-mail already has an account.",mat:"Subjects",mf:"Subject in French",me:"Subject in English",noprof:"No teacher yet.",nomat:"No subject yet.",sure2:"Remove this subject?",sure3:"Remove this teacher?"}};
 function Y(){return TY[LANG]}
 var etabs=[],cur=null,annees=[],classes=[],note="";
 function ref(){return db.collection("etabs")}
@@ -87,7 +87,7 @@ function fail(){note=Y().err;render()}
 function loadEtabs(){ref().get().then(function(q){etabs=q.docs.map(function(d){return{id:d.id,nom:d.data().nom||""}}).sort(function(a,b){return a.nom.localeCompare(b.nom)});render()}).catch(fail)}
 function openEtab(id){cur=etabs.filter(function(e){return e.id==id})[0];note="";kl=null;annees=[];classes=[];render();
  var r=ref().doc(id);
- Promise.all([r.collection("annees").get(),r.collection("classes").get()]).then(function(x){
+ Promise.all([r.collection("annees").get(),r.collection("classes").get(),r.collection("matieres").get(),db.collection("users").where("etabId","==",id).get()]).then(function(x){matieres=x[2].docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(a.nom_fr).localeCompare(String(b.nom_fr))});profs=x[3].docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(a.nom).localeCompare(String(b.nom))});
   annees=x[0].docs.map(function(d){return Object.assign({id:d.id},d.data())});
   classes=x[1].docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(a.nom).localeCompare(String(b.nom))});render()}).catch(fail)}
 function back(){cur=null;kl=null;note="";render()}
@@ -111,7 +111,7 @@ function adminHtml(){var y=Y(),h="";if(cur&&kl)return classeHtml();
   var c=anneeCourante();
   h='<button class="g" style="margin:0 0 10px" onclick="back()">'+y.back+'</button><div class="card"><h1 style="text-align:left;font-size:22px">'+esc(cur.nom)+'</h1><label>'+y.yr+'</label>'+(c?'<span class="badge">'+y.cur+' : '+esc(c.libelle)+'</span>':"")+'<div style="display:flex;gap:8px"><input id="na" placeholder="'+y.yrp+'"><button style="width:auto;margin:0" onclick="addAnnee()">'+y.add+'</button></div></div>';
   h+='<div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.cl+'</h1><label>'+y.cn+'</label><input id="nc"><label>&nbsp;</label><select id="ns"><option value="fr">'+y.fr+'</option><option value="en">'+y.en+'</option></select><button onclick="addClasse()">'+y.add+'</button></div>';
-  h+=classes.length?classes.map(function(k){return'<div class="card" style="margin-top:10px;cursor:pointer" onclick="openClasse(\''+k.id+'\')"><b>'+esc(k.nom)+'</b> <span class="badge" style="margin:0 0 0 6px">'+(k.section=="en"?y.en:y.fr)+'</span></div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.nocl+'</p>';
+  h+=classes.length?classes.map(function(k){return'<div class="card" style="margin-top:10px;cursor:pointer" onclick="openClasse(\''+k.id+'\')"><b>'+esc(k.nom)+'</b> <span class="badge" style="margin:0 0 0 6px">'+(k.section=="en"?y.en:y.fr)+'</span></div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.nocl+'</p>';h+=profMatHtml();
  }
  return h}
 
@@ -126,6 +126,22 @@ function addEleves(){var l=document.getElementById("nl").value.split("\n").map(f
 function delEleve(id){if(!confirm(Y().sure))return;eref().doc(id).delete().then(loadEleves).catch(fail)}
 function classeHtml(){var y=Y();
  return'<button class="g" style="margin:0 0 10px" onclick="backClasse()">'+y.back2+'</button><div class="card"><h1 style="text-align:left;font-size:22px">'+esc(kl.nom)+'</h1><span class="badge">'+(kl.section=="en"?y.en:y.fr)+'</span><label>'+y.stup+'</label><textarea id="nl" rows="6" style="width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea><button onclick="addEleves()">'+y.addl+'</button></div><div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.stu+' ('+eleves.length+')</h1>'+(eleves.length?eleves.map(function(e){return'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span>'+esc(e.nom)+'</span><button class="g" style="width:auto;margin:0;padding:6px 10px" onclick="delEleve(\''+e.id+'\')">'+y.rm+'</button></div>'}).join(""):'<p class="sub">'+y.noel+'</p>')+'</div>'}
+
+var matieres=[],profs=[];
+function gv(i){return document.getElementById(i).value.trim()}
+function addProf(){var nom=gv("pn"),em=gv("pe"),pw=document.getElementById("pp").value;
+ if(!nom||!em||pw.length<8){note=Y().pfill;render();return}
+ var sec;try{sec=firebase.app("sec")}catch(e){sec=firebase.initializeApp(CFG,"sec")}
+ sec.auth().createUserWithEmailAndPassword(em,pw).then(function(c){var uid=c.user.uid;
+  return sec.auth().signOut().then(function(){return db.collection("users").doc(uid).set({nom:nom,role:"enseignant",etabId:cur.id,email:em})})
+ }).then(function(){openEtab(cur.id)}).catch(function(e){note=(e&&e.code=="auth/email-already-in-use")?Y().used:Y().err;render()})}
+function delProf(id){if(!confirm(Y().sure3))return;db.collection("users").doc(id).delete().then(function(){openEtab(cur.id)}).catch(fail)}
+function addMat(){var f=gv("mf"),e=gv("me");if(!f)return;
+ ref().doc(cur.id).collection("matieres").add({nom_fr:f,nom_en:e||f}).then(function(){openEtab(cur.id)}).catch(fail)}
+function delMat(id){if(!confirm(Y().sure2))return;ref().doc(cur.id).collection("matieres").doc(id).delete().then(function(){openEtab(cur.id)}).catch(fail)}
+function rowHtml(t,sub,fn,id){return'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span>'+esc(t)+(sub?'<br><small style="color:var(--mut)">'+esc(sub)+'</small>':"")+'</span><button class="g" style="width:auto;margin:0;padding:6px 10px" onclick="'+fn+'(\''+id+'\')">'+Y().rm+'</button></div>'}
+function profMatHtml(){var y=Y();
+ return'<div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.ens+' ('+profs.length+')</h1><label>'+y.pn+'</label><input id="pn"><label>'+y.pe+'</label><input id="pe" type="email" autocapitalize="none"><label>'+y.pp+'</label><input id="pp" type="text" autocapitalize="none"><button onclick="addProf()">'+y.add+'</button>'+(profs.length?profs.map(function(p){return rowHtml(p.nom,p.email,"delProf",p.id)}).join(""):'<p class="sub">'+y.noprof+'</p>')+'</div><div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.mat+' ('+matieres.length+')</h1><label>'+y.mf+'</label><input id="mf"><label>'+y.me+'</label><input id="me"><button onclick="addMat()">'+y.add+'</button>'+(matieres.length?matieres.map(function(m){return rowHtml(m.nom_fr,m.nom_en==m.nom_fr?"":m.nom_en,"delMat",m.id)}).join(""):'<p class="sub">'+y.nomat+'</p>')+'</div>'}
 auth.onAuthStateChanged(function(u){
  user=u;profil=null;
  if(!u){msg="";cur=null;kl=null;etabs=[];render();return}
