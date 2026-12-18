@@ -78,19 +78,19 @@ function render(){
  a.innerHTML='<header class="top"><img src="'+LOGO+'" alt=""><div><b>L’Acrobate Maths</b><small>'+esc(user.email)+'</small></div><button onclick="logout()">'+t.out+'</button></header><div class="wrap">'+langBar()+'<div class="card"><h1 style="text-align:left;font-size:22px">'+t.hi+' '+esc(profil.nom||"")+'</h1><span class="badge">'+esc(t.role[profil.role]||profil.role)+'</span><p>'+esc(t.desc[profil.role]||"")+'</p><p class="msg okm" style="text-align:left">'+t.step+'</p></div></div>'}
 
 var TY={
-fr:{et:"Établissements",add:"Ajouter",nom:"Nom de l’établissement",none:"Aucun établissement pour le moment.",back:"← Retour",yr:"Année scolaire",yrp:"Ex. 2026/2027",cur:"Année en cours",cl:"Classes",cn:"Nom de la classe (ex. 6ème)",fr:"Francophone",en:"Anglophone",noyr:"Créez d’abord une année scolaire.",nocl:"Aucune classe pour le moment.",err:"Action impossible. Vérifiez votre connexion."},
-en:{et:"Schools",add:"Add",nom:"School name",none:"No school yet.",back:"← Back",yr:"Academic year",yrp:"E.g. 2026/2027",cur:"Current year",cl:"Classes",cn:"Class name (e.g. Form 1)",fr:"French-speaking",en:"English-speaking",noyr:"Create an academic year first.",nocl:"No class yet.",err:"Action failed. Check your connection."}};
+fr:{et:"Établissements",add:"Ajouter",nom:"Nom de l’établissement",none:"Aucun établissement pour le moment.",back:"← Retour",yr:"Année scolaire",yrp:"Ex. 2026/2027",cur:"Année en cours",cl:"Classes",cn:"Nom de la classe (ex. 6ème)",fr:"Francophone",en:"Anglophone",noyr:"Créez d’abord une année scolaire.",nocl:"Aucune classe pour le moment.",err:"Action impossible. Vérifiez votre connexion.",stu:"Élèves",stup:"Collez les noms, un par ligne",addl:"Ajouter ces élèves",sure:"Retirer cet élève ?",rm:"Retirer",noel:"Aucun élève pour le moment.",back2:"← Retour à l’établissement"},
+en:{et:"Schools",add:"Add",nom:"School name",none:"No school yet.",back:"← Back",yr:"Academic year",yrp:"E.g. 2026/2027",cur:"Current year",cl:"Classes",cn:"Class name (e.g. Form 1)",fr:"French-speaking",en:"English-speaking",noyr:"Create an academic year first.",nocl:"No class yet.",err:"Action failed. Check your connection.",stu:"Students",stup:"Paste the names, one per line",addl:"Add these students",sure:"Remove this student?",rm:"Remove",noel:"No student yet.",back2:"← Back to school"}};
 function Y(){return TY[LANG]}
 var etabs=[],cur=null,annees=[],classes=[],note="";
 function ref(){return db.collection("etabs")}
 function fail(){note=Y().err;render()}
 function loadEtabs(){ref().get().then(function(q){etabs=q.docs.map(function(d){return{id:d.id,nom:d.data().nom||""}}).sort(function(a,b){return a.nom.localeCompare(b.nom)});render()}).catch(fail)}
-function openEtab(id){cur=etabs.filter(function(e){return e.id==id})[0];note="";annees=[];classes=[];render();
+function openEtab(id){cur=etabs.filter(function(e){return e.id==id})[0];note="";kl=null;annees=[];classes=[];render();
  var r=ref().doc(id);
  Promise.all([r.collection("annees").get(),r.collection("classes").get()]).then(function(x){
   annees=x[0].docs.map(function(d){return Object.assign({id:d.id},d.data())});
   classes=x[1].docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(a.nom).localeCompare(String(b.nom))});render()}).catch(fail)}
-function back(){cur=null;note="";render()}
+function back(){cur=null;kl=null;note="";render()}
 function addEtab(){var n=document.getElementById("ne").value.trim();if(!n)return;
  ref().add({nom:n}).then(loadEtabs).catch(fail)}
 function anneeCourante(){return annees.filter(function(a){return a.courante})[0]}
@@ -103,7 +103,7 @@ function addClasse(){var n=document.getElementById("nc").value.trim(),s=document
  if(!a){note=Y().noyr;render();return}if(!n)return;
  ref().doc(cur.id).collection("classes").add({nom:n,section:s,anneeId:a.id,enseignants:[]}).then(function(){openEtab(cur.id)}).catch(fail)}
 function shell(inner){return'<header class="top"><img src="'+LOGO+'" alt=""><div><b>L’Acrobate Maths</b><small>'+esc(user.email)+'</small></div><button onclick="logout()">'+T().out+'</button></header><div class="wrap">'+langBar()+inner+(note?'<p class="msg err">'+esc(note)+'</p>':"")+'</div>'}
-function adminHtml(){var y=Y(),h="";
+function adminHtml(){var y=Y(),h="";if(cur&&kl)return classeHtml();
  if(!cur){
   h='<div class="card"><h1 style="text-align:left;font-size:22px">'+y.et+'</h1><div style="display:flex;gap:8px;margin-top:12px"><input id="ne" placeholder="'+esc(y.nom)+'"><button style="width:auto;margin:0" onclick="addEtab()">'+y.add+'</button></div></div>';
   h+=etabs.length?etabs.map(function(e){return'<div class="card" style="margin-top:10px;cursor:pointer" onclick="openEtab(\''+e.id+'\')"><b>'+esc(e.nom)+'</b> ›</div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.none+'</p>';
@@ -111,12 +111,24 @@ function adminHtml(){var y=Y(),h="";
   var c=anneeCourante();
   h='<button class="g" style="margin:0 0 10px" onclick="back()">'+y.back+'</button><div class="card"><h1 style="text-align:left;font-size:22px">'+esc(cur.nom)+'</h1><label>'+y.yr+'</label>'+(c?'<span class="badge">'+y.cur+' : '+esc(c.libelle)+'</span>':"")+'<div style="display:flex;gap:8px"><input id="na" placeholder="'+y.yrp+'"><button style="width:auto;margin:0" onclick="addAnnee()">'+y.add+'</button></div></div>';
   h+='<div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.cl+'</h1><label>'+y.cn+'</label><input id="nc"><label>&nbsp;</label><select id="ns"><option value="fr">'+y.fr+'</option><option value="en">'+y.en+'</option></select><button onclick="addClasse()">'+y.add+'</button></div>';
-  h+=classes.length?classes.map(function(k){return'<div class="card" style="margin-top:10px"><b>'+esc(k.nom)+'</b> <span class="badge" style="margin:0 0 0 6px">'+(k.section=="en"?y.en:y.fr)+'</span></div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.nocl+'</p>';
+  h+=classes.length?classes.map(function(k){return'<div class="card" style="margin-top:10px;cursor:pointer" onclick="openClasse(\''+k.id+'\')"><b>'+esc(k.nom)+'</b> <span class="badge" style="margin:0 0 0 6px">'+(k.section=="en"?y.en:y.fr)+'</span></div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.nocl+'</p>';
  }
  return h}
+
+var kl=null,eleves=[];
+function eref(){return ref().doc(cur.id).collection("classes").doc(kl.id).collection("eleves")}
+function openClasse(id){kl=classes.filter(function(k){return k.id==id})[0];eleves=[];note="";render();loadEleves()}
+function loadEleves(){eref().get().then(function(q){eleves=q.docs.map(function(d){return{id:d.id,nom:d.data().nom||""}}).sort(function(a,b){return a.nom.localeCompare(b.nom)});render()}).catch(fail)}
+function backClasse(){kl=null;note="";render()}
+function addEleves(){var l=document.getElementById("nl").value.split("\n").map(function(x){return x.trim()}).filter(Boolean);if(!l.length)return;
+ var r=eref(),b=db.batch();l.slice(0,400).forEach(function(n){b.set(r.doc(),{nom:n})});
+ b.commit().then(loadEleves).catch(fail)}
+function delEleve(id){if(!confirm(Y().sure))return;eref().doc(id).delete().then(loadEleves).catch(fail)}
+function classeHtml(){var y=Y();
+ return'<button class="g" style="margin:0 0 10px" onclick="backClasse()">'+y.back2+'</button><div class="card"><h1 style="text-align:left;font-size:22px">'+esc(kl.nom)+'</h1><span class="badge">'+(kl.section=="en"?y.en:y.fr)+'</span><label>'+y.stup+'</label><textarea id="nl" rows="6" style="width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea><button onclick="addEleves()">'+y.addl+'</button></div><div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.stu+' ('+eleves.length+')</h1>'+(eleves.length?eleves.map(function(e){return'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span>'+esc(e.nom)+'</span><button class="g" style="width:auto;margin:0;padding:6px 10px" onclick="delEleve(\''+e.id+'\')">'+y.rm+'</button></div>'}).join(""):'<p class="sub">'+y.noel+'</p>')+'</div>'}
 auth.onAuthStateChanged(function(u){
  user=u;profil=null;
- if(!u){msg="";cur=null;etabs=[];render();return}
+ if(!u){msg="";cur=null;kl=null;etabs=[];render();return}
  db.collection("users").doc(u.uid).get().then(function(d){
   if(d.exists){profil=d.data();msg="";if(profil.role=="super_admin")loadEtabs()}else{msg=T().np}
   render()
@@ -126,5 +138,3 @@ render();
 </script>
 </body>
 </html>
-
-
