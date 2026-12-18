@@ -17,7 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 h1{font:700 24px Georgia,"Times New Roman",serif;text-align:center;margin:0}
 .sub{text-align:center;color:var(--mut);margin:2px 0 18px}
 label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
-input{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input,select{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:12px;width:100%;background:var(--blue);color:#fff;margin-top:16px}
 button.g{background:transparent;color:var(--blue);border:1px solid var(--line);margin-top:10px}
 a.l{display:block;text-align:center;margin-top:14px;color:var(--blue);font-size:14px}
@@ -74,12 +74,51 @@ function render(){
   a.innerHTML='<div class="wrap">'+langBar()+'<div class="card"><img class="logo" src="'+LOGO+'" alt=""><h1>L’Acrobate Maths</h1><p class="sub">'+t.t+'</p><label for="em">'+t.em+'</label><input id="em" type="email" autocomplete="username" autocapitalize="none"><label for="pw">'+t.pw+'</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.keyCode===13)login()"><button onclick="login()">'+t.go+'</button><a class="l" href="#" onclick="forgot();return false">'+t.fo+'</a>'+(msg?'<p class="msg '+kind+'">'+esc(msg)+'</p>':"")+'</div></div>';return}
  if(!profil){
   a.innerHTML='<div class="wrap">'+langBar()+'<div class="card"><p class="msg err">'+esc(msg||t.np)+'</p><button class="g" onclick="logout()">'+t.out+'</button></div></div>';return}
+ if(profil.role=="super_admin"){a.innerHTML=shell(adminHtml());return}
  a.innerHTML='<header class="top"><img src="'+LOGO+'" alt=""><div><b>L’Acrobate Maths</b><small>'+esc(user.email)+'</small></div><button onclick="logout()">'+t.out+'</button></header><div class="wrap">'+langBar()+'<div class="card"><h1 style="text-align:left;font-size:22px">'+t.hi+' '+esc(profil.nom||"")+'</h1><span class="badge">'+esc(t.role[profil.role]||profil.role)+'</span><p>'+esc(t.desc[profil.role]||"")+'</p><p class="msg okm" style="text-align:left">'+t.step+'</p></div></div>'}
+
+var TY={
+fr:{et:"Établissements",add:"Ajouter",nom:"Nom de l’établissement",none:"Aucun établissement pour le moment.",back:"← Retour",yr:"Année scolaire",yrp:"Ex. 2026/2027",cur:"Année en cours",cl:"Classes",cn:"Nom de la classe (ex. 6ème)",fr:"Francophone",en:"Anglophone",noyr:"Créez d’abord une année scolaire.",nocl:"Aucune classe pour le moment.",err:"Action impossible. Vérifiez votre connexion."},
+en:{et:"Schools",add:"Add",nom:"School name",none:"No school yet.",back:"← Back",yr:"Academic year",yrp:"E.g. 2026/2027",cur:"Current year",cl:"Classes",cn:"Class name (e.g. Form 1)",fr:"French-speaking",en:"English-speaking",noyr:"Create an academic year first.",nocl:"No class yet.",err:"Action failed. Check your connection."}};
+function Y(){return TY[LANG]}
+var etabs=[],cur=null,annees=[],classes=[],note="";
+function ref(){return db.collection("etabs")}
+function fail(){note=Y().err;render()}
+function loadEtabs(){ref().get().then(function(q){etabs=q.docs.map(function(d){return{id:d.id,nom:d.data().nom||""}}).sort(function(a,b){return a.nom.localeCompare(b.nom)});render()}).catch(fail)}
+function openEtab(id){cur=etabs.filter(function(e){return e.id==id})[0];note="";annees=[];classes=[];render();
+ var r=ref().doc(id);
+ Promise.all([r.collection("annees").get(),r.collection("classes").get()]).then(function(x){
+  annees=x[0].docs.map(function(d){return Object.assign({id:d.id},d.data())});
+  classes=x[1].docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(a.nom).localeCompare(String(b.nom))});render()}).catch(fail)}
+function back(){cur=null;note="";render()}
+function addEtab(){var n=document.getElementById("ne").value.trim();if(!n)return;
+ ref().add({nom:n}).then(loadEtabs).catch(fail)}
+function anneeCourante(){return annees.filter(function(a){return a.courante})[0]}
+function addAnnee(){var l=document.getElementById("na").value.trim();if(!l)return;
+ var b=db.batch(),r=ref().doc(cur.id).collection("annees");
+ annees.forEach(function(a){if(a.courante)b.update(r.doc(a.id),{courante:false})});
+ b.set(r.doc(),{libelle:l,courante:true});
+ b.commit().then(function(){openEtab(cur.id)}).catch(fail)}
+function addClasse(){var n=document.getElementById("nc").value.trim(),s=document.getElementById("ns").value,a=anneeCourante();
+ if(!a){note=Y().noyr;render();return}if(!n)return;
+ ref().doc(cur.id).collection("classes").add({nom:n,section:s,anneeId:a.id,enseignants:[]}).then(function(){openEtab(cur.id)}).catch(fail)}
+function shell(inner){return'<header class="top"><img src="'+LOGO+'" alt=""><div><b>L’Acrobate Maths</b><small>'+esc(user.email)+'</small></div><button onclick="logout()">'+T().out+'</button></header><div class="wrap">'+langBar()+inner+(note?'<p class="msg err">'+esc(note)+'</p>':"")+'</div>'}
+function adminHtml(){var y=Y(),h="";
+ if(!cur){
+  h='<div class="card"><h1 style="text-align:left;font-size:22px">'+y.et+'</h1><div style="display:flex;gap:8px;margin-top:12px"><input id="ne" placeholder="'+esc(y.nom)+'"><button style="width:auto;margin:0" onclick="addEtab()">'+y.add+'</button></div></div>';
+  h+=etabs.length?etabs.map(function(e){return'<div class="card" style="margin-top:10px;cursor:pointer" onclick="openEtab(\''+e.id+'\')"><b>'+esc(e.nom)+'</b> ›</div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.none+'</p>';
+ }else{
+  var c=anneeCourante();
+  h='<button class="g" style="margin:0 0 10px" onclick="back()">'+y.back+'</button><div class="card"><h1 style="text-align:left;font-size:22px">'+esc(cur.nom)+'</h1><label>'+y.yr+'</label>'+(c?'<span class="badge">'+y.cur+' : '+esc(c.libelle)+'</span>':"")+'<div style="display:flex;gap:8px"><input id="na" placeholder="'+y.yrp+'"><button style="width:auto;margin:0" onclick="addAnnee()">'+y.add+'</button></div></div>';
+  h+='<div class="card" style="margin-top:10px"><h1 style="text-align:left;font-size:20px">'+y.cl+'</h1><label>'+y.cn+'</label><input id="nc"><label>&nbsp;</label><select id="ns"><option value="fr">'+y.fr+'</option><option value="en">'+y.en+'</option></select><button onclick="addClasse()">'+y.add+'</button></div>';
+  h+=classes.length?classes.map(function(k){return'<div class="card" style="margin-top:10px"><b>'+esc(k.nom)+'</b> <span class="badge" style="margin:0 0 0 6px">'+(k.section=="en"?y.en:y.fr)+'</span></div>'}).join(""):'<p class="sub" style="margin-top:14px">'+y.nocl+'</p>';
+ }
+ return h}
 auth.onAuthStateChanged(function(u){
  user=u;profil=null;
- if(!u){msg="";render();return}
+ if(!u){msg="";cur=null;etabs=[];render();return}
  db.collection("users").doc(u.uid).get().then(function(d){
-  if(d.exists){profil=d.data();msg=""}else{msg=T().np}
+  if(d.exists){profil=d.data();msg="";if(profil.role=="super_admin")loadEtabs()}else{msg=T().np}
   render()
  }).catch(function(){msg=T().perm;render()})
 });
@@ -87,3 +126,5 @@ render();
 </script>
 </body>
 </html>
+
+
